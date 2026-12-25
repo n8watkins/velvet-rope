@@ -29,11 +29,12 @@ Check [what your computer needs](#your-computer-needs) first. It was made for a 
 Make a file called `settings.json` in this folder to change things:
 
 ```json
-{ "voice": "qwen", "speaker": "aiden", "brainArgs": [] }
+{ "voice": "qwen", "speaker": "aiden", "depth": 0.8, "brainArgs": [] }
 ```
 
 - `voice`: `qwen` (graphics card, takes direction) or `kokoro` (processor, plainer).
 - `speaker`: `aiden`, `ryan`, `eric` or `uncle_fu`.
+- `depth`: how deep his voice is, with `qwen`. Lower is deeper: `0.72` is a giant, `1` is the voice untouched.
 - `brainArgs`: extra options for `llama-server`.
 
 ## Dependencies

@@ -2,7 +2,7 @@
 // the size of the chest it comes from; squeezing the timing first keeps him from dragging.
 // The squeeze overlaps short pieces of sound where their waves line up best (WSOLA).
 export class Deeper {
-  constructor({ rate, depth = 0.8, pace = 1.14 }) {
+  constructor({ rate, depth = 0.8, pace = 1.3 }) {
     this.outRate = Math.round(rate * depth); this.pace = pace;
     this.hop = Math.round(rate * 0.016); this.reach = Math.round(rate * 0.007); this.size = this.hop * 2;
     this.window = Float32Array.from({ length: this.size }, (_, i) => 0.5 - 0.5 * Math.cos(Math.PI * i / this.hop));

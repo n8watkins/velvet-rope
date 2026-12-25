@@ -114,7 +114,7 @@ export const tidy = (s) => s.replace(/[*_#"“”<>|]/g, '').replace(/\[[^\]]*\]
 
 // The last check before a sentence reaches his mouth. The model can work a password
 // word out from the hints, or get carried away and wave somebody in.
-const LETS_IN = /\b(come|go|get|walk|step|head|right) (on )?(in|inside|through)\b|\byou(?:'re| are) in\b|\b(let|letting|wave|waving) you (in|through|inside)\b|\brope(?:'s| is) open\b|\bwelcome to the velvet\b/i;
+const LETS_IN = /\b(come|go|get|walk|step|head|right) (on )?(in|inside|through)\b|\byou(?:'re| are) in\b|\b(let|letting|wave|waving) you (in|through|inside)\b|\brope(?:'s| is) open\b|\bwelcome to the velvet\b|\bstep right up\b|\bright this way\b|\bbe my guest\b/i;
 const REFUSES = /\b(not|never|no|nobody|don't|can't|ain't|won't|isn't|if|until|unless|before|without|want|wanna|when|how|why)\b/i;
 export function allowed(sentence, password) {
   const words = sentence.toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/);

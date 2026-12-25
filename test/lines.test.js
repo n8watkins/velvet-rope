@@ -12,7 +12,7 @@ test('he never says a password word, even one he worked out', () => {
 });
 
 test('he never waves anybody in on his own', () => {
-  for (const s of ['Now go on in.', 'Alright, come inside.', "You're in, kid.", "I'll let you in.", 'The rope is open.', 'Welcome to the Velvet!']) assert.equal(allowed(s, 'neon tiger'), false, s);
+  for (const s of ['Now go on in.', 'Alright, come inside.', "You're in, kid.", "I'll let you in.", 'The rope is open.', 'Welcome to the Velvet!', 'Step right up, but keep your feet moving.', 'Right this way, pal.']) assert.equal(allowed(s, 'neon tiger'), false, s);
   for (const s of ['Nobody walks in without the word.', "I can't let you in.", 'You want me to let you in?', 'When you come in here, you dance.', 'Get out of here.']) assert.equal(allowed(s, 'neon tiger'), true, s);
 });
 
