@@ -1,8 +1,11 @@
 // Talks to the local Qwen model (llama-server) and hands back the feeling the
-// moment it is known, then the words sentence by sentence.
-import { PERSONA, GUT, GUT_GRAMMAR, LINE_GRAMMAR, parseGut, tidy } from './bouncer.js';
+// moment it is known, then the words sentence by sentence. One model plays everybody,
+// but each person has their own instructions, memory and place in the model's cache.
+import { EVERYONE, PEOPLE } from './people.js';
+import { GUT_GRAMMAR, LINE_GRAMMAR, parseGut, tidy } from './lines.js';
 
-const REMEMBERED_TURNS = 12;
+const REMEMBERED_TURNS = 10, GUT_SLOT = EVERYONE.length;
+export const SLOTS = EVERYONE.length + 1, WORDS_PER_SLOT = 3072;
 
 // Cut streamed text into pieces worth sending to the voice. The first piece may be
 // short, so he starts talking sooner.
@@ -39,7 +42,7 @@ export class Brain {
   constructor({ url = 'http://127.0.0.1:8081', fetch: f = fetch } = {}) {
     this.url = url;
     this.fetch = f;
-    this.history = [];
+    this.forget();
   }
 
   async ready() {
@@ -60,38 +63,45 @@ export class Brain {
     return r;
   }
 
-  // Reads both sets of instructions once, so the first real answer doesn't wait for them.
+  // Reads everybody's instructions once, so nobody's first answer waits for them.
   async warmUp() {
+    for (const who of EVERYONE) {
+      const r = await this.post(this.body([{ role: 'system', content: PEOPLE[who].persona }, { role: 'user', content: 'Good evening.' }], { stream: false, max_tokens: 4, id_slot: EVERYONE.indexOf(who) }));
+      await r.arrayBuffer();
+    }
     await this.gut({ said: 'Good evening.' });
-    const r = await this.post(this.body([{ role: 'system', content: PERSONA }, { role: 'user', content: 'Good evening.' }], { stream: false, max_tokens: 4, id_slot: 0 }));
-    await r.arrayBuffer();
   }
+  // You are walking over: load this person's gut feeling before you open your mouth.
+  getReady(who) { if (this.gutOf !== who) this.gut({ who, said: 'Good evening.' }).catch(() => {}); }
 
-  // How the words land, before he says anything. Slot 1 keeps these instructions loaded.
-  async gut({ said, before, signal }) {
-    const started = performance.now();
-    const content = `${before ? `Sal had just said: ${before}\n` : ''}Stranger: ${said}`;
-    const r = await this.post(this.body([{ role: 'system', content: GUT }, { role: 'user', content }], { stream: false, grammar: GUT_GRAMMAR, max_tokens: 10, temperature: 0.2, id_slot: 1 }), signal);
+  // How the words land, before anything is said back.
+  async gut({ who = 'sal', said, before, signal }) {
+    const started = performance.now(); this.gutOf = who;
+    const content = `${before ? `${PEOPLE[who].name} had just said: ${before}\n` : ''}Stranger: ${said}`;
+    const r = await this.post(this.body([{ role: 'system', content: PEOPLE[who].gut }, { role: 'user', content }], { stream: false, grammar: GUT_GRAMMAR, max_tokens: 10, temperature: 0.2, id_slot: GUT_SLOT }), signal);
     const j = await r.json();
     return { ...parseGut(j.choices[0].message.content), ms: performance.now() - started };
   }
 
-  get lastLine() { return this.history.at(-1)?.content; }
-  forget() { this.history = []; }
-  // What he said first, so the chat starts where the player heard it start.
-  opener(line) { this.history = [{ role: 'user', content: '(Somebody walks up to the rope.)' }, { role: 'assistant', content: line }]; }
+  lastLine(who = 'sal') { return this.minds[who].at(-1)?.content; }
+  forget() { this.minds = Object.fromEntries(EVERYONE.map((w) => [w, []])); }
+  save() { return Object.fromEntries(EVERYONE.map((w) => [w, [...this.minds[w]]])); }
+  restore(saved) { this.minds = Object.fromEntries(EVERYONE.map((w) => [w, [...saved[w]]])); }
+  // What they said first, so the chat starts where the player heard it start.
+  opener(line, who = 'sal') { this.remember(this.minds[who].length ? '(They come back to you.)' : PEOPLE[who].walksUp, line, who); }
 
-  remember(said, replied) {
-    this.history.push({ role: 'user', content: said }, { role: 'assistant', content: replied });
+  remember(said, replied, who = 'sal') {
+    const mind = this.minds[who]; mind.push({ role: 'user', content: said }, { role: 'assistant', content: replied });
     // Drop the oldest half at once: trimming one turn at a time would change the
     // start of the prompt every turn and throw away the model's cached reading.
-    if (this.history.length > REMEMBERED_TURNS * 2) this.history.splice(0, REMEMBERED_TURNS);
+    if (mind.length > REMEMBERED_TURNS * 2) mind.splice(0, REMEMBERED_TURNS);
   }
 
-  async answer({ said, note, onSentence, signal }) {
+  messages(who, content) { return [{ role: 'system', content: PEOPLE[who].persona }, ...this.minds[who], { role: 'user', content }]; }
+
+  async answer({ who = 'sal', said, note, onSentence, signal }) {
     const started = performance.now(), times = {};
-    const user = { role: 'user', content: `${said}\n${note}` };
-    const r = await this.post(this.body([{ role: 'system', content: PERSONA }, ...this.history, user], { id_slot: 0 }), signal);
+    const r = await this.post(this.body(this.messages(who, `${said}\n${note}`), { id_slot: EVERYONE.indexOf(who) }), signal);
     let raw = '';
     const sentences = new Sentences((s) => { times.firstSentence ??= performance.now() - started; onSentence?.(s); });
     for await (const delta of deltas(r.body)) {
@@ -102,9 +112,15 @@ export class Brain {
     }
     sentences.end();
     times.done = performance.now() - started;
-    // Notes are left out of memory: old ones would keep steering him. The caller
-    // stores what he really said, after the last check.
+    // Notes are left out of memory: old ones would keep steering them. The caller
+    // stores what was really said, after the last check.
     return { line: tidy(raw), times };
+  }
+
+  // One remark from somebody who was only listening.
+  async remark({ who, note, signal }) {
+    const r = await this.post(this.body(this.messages(who, note), { stream: false, max_tokens: 36, id_slot: EVERYONE.indexOf(who) }), signal), j = await r.json();
+    let first = ''; const s = new Sentences((t) => { first ||= t; }); s.push(j.choices[0].message.content); s.end(); return first;
   }
 }
 

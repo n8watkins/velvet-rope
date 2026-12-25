@@ -31,7 +31,8 @@ export class Spring {
 // A skin stretched over a stack of rings that is re-laid every frame.
 class Loft {
   constructor(rings, sides, material, { from = 0, to = 1, upward = false } = {}) {
-    this.rings = rings; this.sides = sides; this.sign = upward ? -1 : 1; // stacked bottom to top, the skin would face inward this.closed = to - from >= 1;
+    this.rings = rings; this.sides = sides; this.sign = upward ? -1 : 1; // stacked bottom to top, the skin would face inward
+    this.closed = to - from >= 1;
     this.p = new Float32Array(rings * (sides + 1) * 3);
     this.n = new Float32Array(this.p.length);
     const uv = new Float32Array(rings * (sides + 1) * 2), index = [];
@@ -202,7 +203,7 @@ export class Person {
       // Starts and ends at the front, leaving the jacket open.
       this.coat = new Loft(R, sides, m, { from: 0.5 + L.jacket.gap, to: 1.5 - L.jacket.gap, upward: true }); this.group.add(this.coat.mesh);
     }
-    const arm = L.armR, leg = L.legR, sleeve = this.mat(L.sleeve ?? L.skin, { roughness: L.jacket?.rough ?? 0.4 }), trousers = this.mat(L.trousers, { roughness: L.trouserShine ?? 0.55 });
+    const arm = L.armR, leg = L.legR, sleeve = this.mat(L.sleeve ?? L.skin, { roughness: L.jacket?.rough ?? 0.4 }), trousers = L.legMap && !L.silhouette ? new THREE.MeshStandardMaterial({ map: L.legMap, roughness: 0.5 }) : this.mat(L.trousers, { roughness: L.trouserShine ?? 0.55 });
     this.limbs = {};
     for (const s of ['l', 'r']) {
       const parts = [];
@@ -211,11 +212,13 @@ export class Person {
       const to = L.sleeveTo ?? 0.98, flare = L.sleeveFlare ?? 0;
       if (to > 0.05) parts.push(new Limb(sleeve, (t) => armShape(t) * (1 + flare * smooth(to * 0.55, to, t)), { from: -0.12, to, dome: true, rings: Math.round(24 * q) + 4, sides: Math.round(14 * q) + 4 }));
       const bell = L.bell ?? 0.3;
-      const legShape = curve([[0, leg * 1.15], [0.2, leg * 1.12], [0.5, leg * 0.82], [0.68, leg * 0.8], [1, leg * (0.82 + bell)]]);
-      const legs = [new Limb(trousers, legShape, { from: -0.02, to: 0.985, rings: Math.round(20 * q) + 4, sides: Math.round(14 * q) + 4, flat: 1.08 })];
+      const legShape = L.legShape ? curve(L.legShape.map(([t, r]) => [t, r * leg])) : curve([[0, leg * 1.15], [0.2, leg * 1.12], [0.5, leg * 0.82], [0.68, leg * 0.8], [1, leg * (0.82 + bell)]]);
+      const legs = [new Limb(trousers, legShape, { from: L.seat ? -0.07 : -0.02, dome: !!L.seat, to: 0.985, rings: Math.round(20 * q) + 4, sides: Math.round(14 * q) + 4, flat: 1.08 })];
       parts.concat(legs).forEach((p) => this.group.add(p.loft.mesh));
       this.limbs[s] = { arm: parts, leg: legs };
     }
+    // Hips under the shirt, so the legs grow out of something.
+    if (L.seat) { const w = L.hips + leg * 0.98, seat = this.seat = mesh(new THREE.SphereGeometry(1, 28, 20), L.legMap && !L.silhouette ? this.mat(L.seat, { roughness: 0.5 }) : trousers); seat.scale.set(w, 0.13, leg * 1.24); this.group.add(seat); }
     this.chest = new THREE.Group(); this.group.add(this.chest); // things pinned to the chest
   }
 
@@ -332,6 +335,13 @@ export class Person {
       const top = mesh(ball({}, (d) => new Vector3(d.x * (0.05 + 0.012 * smooth(-0.3, 0.6, d.z)), Math.max(0, d.y) * (0.085 - 0.045 * smooth(-0.2, 0.9, d.z)), d.z * 0.14 + 0.045).multiplyScalar(k), 24), m, 0, heel, 0);
       const flat = mesh(new THREE.CylinderGeometry(1, 0.94, heel, 28), sole, 0, heel / 2, 0.045 * k); flat.scale.set(0.066 * k, 1, 0.148 * k);
       g.add(top, flat); this.group.add(g); this.feet[s] = g;
+      if (L.skates) {
+        // Four wheels and a toe stop under each boot.
+        const wheel = this.mat(L.skates, { roughness: 0.25 }), metal = this.mat(0xb8bcc8, { roughness: 0.3, metalness: 0.9 });
+        g.add(mesh(new THREE.BoxGeometry(0.05, 0.016, 0.2), metal, 0, -0.008, 0.04));
+        for (const z of [-0.045, 0.125]) { const axle = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.11, 8), metal, 0, -0.036, z); axle.rotation.z = Math.PI / 2; g.add(axle); for (const x of [-0.048, 0.048]) { const w = mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 18), wheel, x, -0.036, z); w.rotation.z = Math.PI / 2; g.add(w); } }
+        g.add(mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.03, 12), wheel, 0, -0.022, 0.185));
+      }
     }
   }
 
@@ -345,13 +355,15 @@ export class Person {
 
   lay() {
     const n = this.now, L = this.look, [pelvis, chest, neckBase, sh, target, mid, pole, ax, az, c, hip, foot, normal, tmp, hd] = this.v, [qp, qc, qh, qt, qa] = this.q, e = this.e;
-    this.group.position.set(n.x, 0, n.z); this.group.rotation.y = n.yaw;
+    this.group.position.set(n.x, L.lift ?? 0, n.z); this.group.rotation.y = n.yaw;
     pelvis.set(n.hipX, L.legs + n.y, 0);
     qp.setFromEuler(e.set(n.lean * 0.25, n.hipYaw, n.hipRoll, 'YXZ')); qc.setFromEuler(e.set(n.lean, n.hipYaw * 0.3 + n.twist, n.roll, 'YXZ'));
     const T = L.torso;
     neckBase.set(0, T * 0.5, 0).applyQuaternion(qt.slerpQuaternions(qp, qc, 0.35)).add(pelvis);
     chest.copy(neckBase); neckBase.add(tmp.set(0, T * 0.5, 0).applyQuaternion(qc));
     this.chest.position.copy(chest); this.chest.quaternion.copy(qc);
+
+    if (this.seat) { this.seat.position.copy(pelvis).add(tmp.set(0, -0.045, -0.006).applyQuaternion(qp)); this.seat.quaternion.copy(qp); }
 
     // Torso, and the coat over it, share one bending spine.
     const lay = (loft, from, to, grow, extra) => {
@@ -411,6 +423,7 @@ export class Person {
       for (const p of this.limbs[s].leg) p.lay(hip, mid, foot, normal.set(1, 0, 0));
     }
 
+    L.follow?.(this);
     if (!this.eyes) return;
     for (const { iris, top, low } of this.eyes) {
       iris.rotation.set(-n.gazeY * 0.5, n.gazeX * 0.6, 0);

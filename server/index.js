@@ -16,7 +16,7 @@ const http = createServer((req, res) => {
   if (req.url === '/status') return res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(status));
   serveFile(req, res);
 });
-// Only pages from this computer may talk to him: any website could otherwise reach localhost.
+// Only pages from this computer may talk to them: any website could otherwise reach localhost.
 const local = (origin) => { try { return ['localhost', '127.0.0.1'].includes(new URL(origin).hostname) && new URL(origin).port === String(PORT); } catch { return false; } };
 const sockets = new WebSocketServer({ server: http, path: '/rope', maxPayload: 1 << 16, verifyClient: ({ origin }) => local(origin) });
 let current = null;
@@ -29,8 +29,9 @@ sockets.on('connection', (ws) => {
   ws.on('message', (data, binary) => {
     if (binary) return s.sound(data);
     let m; try { m = JSON.parse(data); } catch { return; }
-    if (m.type === 'start') s.start({ night: process.env.NIGHT ? NIGHTS[Number(process.env.NIGHT)] : undefined });
+    if (m.type === 'start') s.start({ night: process.env.NIGHT ? NIGHTS[Number(process.env.NIGHT)] : undefined, liar: process.env.LIAR });
     else if (m.type === 'say' && typeof m.text === 'string') { s.interrupt(); s.answer(m.text.slice(0, 300)); }
+    else if (m.type === 'face' && typeof m.who === 'string') s.face(m.who);
     else if (m.type === 'heard-all') s.finishedTalking();
   });
   ws.on('close', () => { s.end(); if (current === ws) current = null; });

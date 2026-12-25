@@ -12,25 +12,27 @@
 <div class="shade"></div>
 
 <main id="welcome">
-  <p class="pitch">Nobody gets in without tonight’s password. Big Sal won’t tell you what it is, but if he likes you, he lets things slip.</p>
+  <p class="pitch">Nobody gets in without tonight’s password. Roxy, Otis and Frankie each overheard a piece of it. Make them like you, and remember: one of them is lying.</p>
   <button id="go" disabled>Opening up…</button>
-  <p id="how" class="small">You talk out loud, so he needs your microphone. Everything stays on this computer.</p>
+  <p id="how" class="small">You talk out loud, so they need your microphone. Everything stays on this computer.</p>
 </main>
 
 <section id="hud" aria-label="How it is going">
-  <div class="meter"><canvas id="bars" width="300" height="84" role="img" aria-label="How much Sal likes you"></canvas><p id="mood">Sal hasn’t made up his mind</p></div>
+  <div class="meter"><canvas id="bars" width="300" height="84" role="img" aria-label="How much they like you"></canvas><p id="mood">Sal hasn’t made up his mind</p></div>
   <div class="guesses" id="guesses" aria-label="Guesses left"><i></i><i></i><i></i><span>3 guesses</span></div>
 </section>
 
-<aside id="napkin" hidden><h2>What Sal let slip</h2><ol id="hints"></ol></aside>
+<aside id="napkin" hidden><h2>What they told you</h2><ol id="hints"></ol></aside>
 
 <footer id="talk">
+  <p id="speaker"></p>
   <p id="line" aria-live="polite"></p>
   <p id="you"></p>
-  <form id="type"><button type="button" id="mic" aria-pressed="false" title="Microphone"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm7-4a7 7 0 0 1-6 6.9V21h-2v-3.100A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0h2Z" fill="currentColor"/></svg></button><input id="text" autocomplete="off" maxlength="300" placeholder="Just talk, or type here" aria-label="Type to Sal"></form>
+  <nav id="people" aria-label="Who you are talking to"></nav>
+  <form id="type"><button type="button" id="mic" aria-pressed="false" title="Microphone"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm7-4a7 7 0 0 1-6 6.9V21h-2v-3.100A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0h2Z" fill="currentColor"/></svg></button><input id="text" autocomplete="off" maxlength="300" placeholder="Just talk, or type here" aria-label="Type what you want to say"></form>
 </footer>
 
-<section id="after" hidden><h1 id="verdict"></h1><p id="word"></p><button id="again">Try another night</button></section>
+<section id="after" hidden><h1 id="verdict"></h1><p id="word"></p><p id="liar"></p><button id="again">Try another night</button></section>
 <p id="notice" role="status" hidden></p>
 <script type="module" src="main.js"></script>
 </body>

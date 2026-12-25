@@ -24,14 +24,14 @@ async function round(want) {
   let p = spoken(); s.start(); await p; s.finishedTalking();
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.wav')).sort()) {
     // This measures speed, so his mood must not end the night halfway through.
-    if (s.night) Object.assign(s.night, { trust: 40, over: null });
+    if (s.night) { s.night.trust = 40; s.night.over = null; }
     now = {}; sound = firstAt = 0; const wav = readFileSync(join(dir, f)).subarray(44), quiet = Buffer.alloc(1024); p = spoken(); let over = false; p.then(() => { over = true; });
     for (let i = 0, t = performance.now(); !over; i++, t += 32) { s.sound(i * 1024 < wav.length ? Buffer.from(wav.subarray(i * 1024, (i + 1) * 1024)) : quiet); await wait(Math.max(0, t + 32 - performance.now())); }
     await p; const made = (performance.now() - firstAt) / 1000; s.finishedTalking();
     if (!now.times) { say(`  ${f}: no answer`); continue; }
     rows.push({ ...now.times, keepsUp: sound / made }); say(`  You: ${now.heard}`); say(`  Sal: ${now.said}`); say(`       he reacts after ${now.times.feeling} ms, speaks after ${now.times.voice} ms`);
   }
-  s.end(); if (!rows.length) return null;
+  s.aside = null; s.end(); if (!rows.length) return null;
   const r = { voice: voice.name, reacts: median(rows.map((x) => x.feeling)), speaks: median(rows.map((x) => x.voice)), slowest: Math.max(...rows.map((x) => x.voice)) };
   say(`  Typical: he reacts ${r.reacts} ms after you stop talking and speaks after ${r.speaks} ms (slowest ${r.slowest} ms). 500 ms of that is waiting to be sure you finished.`); return r;
 }

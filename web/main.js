@@ -1,16 +1,18 @@
-// The player's side: microphone in, Sal out, and everything on screen.
+// The player's side: microphone in, voices out, and everything on screen.
 import { Stage, hit } from './stage.js';
 import { Music } from './music.js';
 import { Voice, openMic } from './sound.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const MOOD = { hostile: 'Sal wants you gone', suspicious: 'Sal doesn’t trust you', neutral: 'Sal hasn’t made up his mind', warm: 'Sal is warming up to you', friendly: 'Sal likes you', 'won-over': 'Sal loves you' };
+const MOOD = { hostile: 'wants you gone', suspicious: 'doesn’t trust you', neutral: 'is undecided about you', warm: 'is warming up to you', friendly: 'likes you', 'won-over': 'loves you' };
+// Their name, their color, and how much chest is in the voice.
+const PEOPLE = { sal: ['Sal', '#ffb52e', 4], roxy: ['Roxy', '#ff7fbb', 0], otis: ['Otis', '#5fdcff', 3], frankie: ['Frankie', '#fff3dc', 0] }, ALL = Object.keys(PEOPLE);
 const REST = { open: 0, round: 0 }, BPS = 118 / 60;
 
 await Promise.all([document.fonts.load('40px Monoton'), document.fonts.load('40px Righteous'), document.fonts.load('700 20px Caveat')]);
 const asked = new URLSearchParams(location.search), detail = Number(asked.get('detail') || 1), gap = 1000 / Number(asked.get('fps') || 60) - 1.2;
-const stage = new Stage($('street'), { detail }), { actor } = stage;
-let ctx, music, voice, mic, socket, trust = 40, shownTrust = 0, allSaid = false, over = null, level = 0, micOn = true;
+const stage = new Stage($('street'), { detail });
+let ctx, music, voice, mic, socket, trust = 40, shownTrust = 0, allSaid = false, over = null, level = 0, micOn = true, fresh = true;
 
 function notice(text) { $('notice').textContent = text ?? ''; $('notice').hidden = !text; }
 
@@ -25,9 +27,9 @@ function frame(now) {
   slow = dt > 0.028 && gap < 20 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 2 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slow = 0; resize(); }
   const beat = music?.beat() ?? (now / 1000) * BPS, talking = voice?.talking ?? false;
   stage.update(dt, beat, talking ? voice.mouth() : REST); stage.draw();
-  music?.duck(talking || actor.hears); bars(beat, dt);
+  music?.duck(talking || stage.actor.hears); bars(beat, dt);
   level *= 0.9; $('mic').style.setProperty('--level', micOn && mic ? level.toFixed(2) : 0);
-  if (allSaid && voice && !talking) { allSaid = false; send({ type: 'heard-all' }); if (over) finish(); }
+  if (allSaid && voice && !talking) { allSaid = false; stage.aside(stage.facing); send({ type: 'heard-all' }); if (over) finish(); }
 }
 requestAnimationFrame(frame);
 
@@ -42,33 +44,58 @@ function bars(beat, dt) {
   }
 }
 
+for (const [i, who] of ALL.entries()) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.who = who; b.style.setProperty('--is', PEOPLE[who][1]); b.innerHTML = `<i></i>${PEOPLE[who][0]} <kbd>${i + 1}</kbd>`; b.onclick = () => turnTo(who); $('people').append(b);
+}
+function turnTo(who) { if (body.dataset.screen === 'play' && !over && who && who !== stage.facing) send({ type: 'face', who }); $('text').blur(); }
+
 function show(view) {
-  if (view.trust !== undefined) trust = view.trust;
-  if (view.mood) { actor.mood = view.mood; $('mood').textContent = MOOD[view.mood] ?? ''; }
-  if (view.guessesLeft !== undefined) { [...$('guesses').querySelectorAll('i')].forEach((d, i) => d.classList.toggle('used', i >= view.guessesLeft)); $('guesses').querySelector('span').textContent = `${view.guessesLeft} ${view.guessesLeft === 1 ? 'guess' : 'guesses'}`; }
+  if (view.moods) for (const w of ALL) { stage.people[w].mood = view.moods[w]; $('people').querySelector(`[data-who=${w}] i`).dataset.mood = view.moods[w]; }
+  if (view.who === stage.facing && view.mood) { trust = view.trust; $('mood').textContent = `${PEOPLE[view.who][0]} ${MOOD[view.mood] ?? ''}`; }
+  if (view.guessesLeft !== undefined) { [...$('guesses').querySelectorAll('i')].forEach((d, i) => d.classList.toggle('used', i >= view.guessesLeft)); $('guesses').querySelector('span').textContent = `${view.guessesLeft} ${view.guessesLeft === 1 ? 'guess' : 'guesses'} with Sal`; }
   if (view.over) over = view;
 }
+function facing(who) { stage.face(who); fresh = true; for (const b of $('people').children) b.setAttribute('aria-pressed', b.dataset.who === who); $('speaker').textContent = $('line').textContent = ''; }
 
+// The napkin: who said what. Tap a line to cross it out.
+function jot({ from, text, caught }) {
+  if ([...$('hints').children].some((l) => l.dataset.text === text && l.dataset.from === from)) return;
+  if (caught) for (const l of $('hints').children) if (l.dataset.from === from) l.firstChild.setAttribute('aria-pressed', true);
+  const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'); li.dataset.text = text; li.dataset.from = from; b.type = 'button'; b.setAttribute('aria-pressed', false); n.textContent = caught ? `${PEOPLE[from][0]}, once caught` : PEOPLE[from][0];
+  b.append(n, text); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); li.append(b); $('hints').append(li); $('napkin').hidden = false;
+}
+
+const quiet = () => { stage.actor.hears = stage.actor.thinks = false; };
 const on = {
-  night(m) { over = null; trust = 40; $('hints').textContent = ''; $('napkin').hidden = true; $('line').textContent = ''; $('you').textContent = ''; $('after').hidden = true; body.dataset.screen = 'play'; stage.reset(); music.door(false); show(m); },
-  'you-start'() { actor.hears = true; actor.thinks = false; },
-  'you-pause'() { actor.thinks = true; },
-  'you-nothing'() { actor.hears = actor.thinks = false; },
-  'you-said'(m) { actor.hears = false; actor.thinks = true; $('you').textContent = `“${m.text}”`; },
-  feeling(m) { actor.hears = actor.thinks = false; show(m); actor.act(m.act); fresh = true; if (m.act === 'open_rope') opening(); },
-  line(m) { $('line').textContent = fresh ? m.text : `${$('line').textContent} ${m.text}`; fresh = false; },
-  hint(m) { if ([...$('hints').children].some((l) => l.textContent === m.text)) return; const li = document.createElement('li'); li.textContent = m.text; $('hints').append(li); $('napkin').hidden = false; },
-  hush() { voice.hush(); allSaid = false; actor.talk = 0; },
+  night(m) { over = null; trust = 40; $('hints').textContent = ''; $('napkin').hidden = true; $('you').textContent = ''; $('after').hidden = true; body.dataset.screen = 'play'; stage.reset(); facing('sal'); music.door(false); show(m); },
+  face(m) { facing(m.who); show(m); },
+  aside(m) { stage.aside(m.who); stage.people[m.who].act(m.act); fresh = true; },
+  'you-start'() { stage.actor.hears = true; stage.actor.thinks = false; },
+  'you-pause'() { stage.actor.thinks = true; },
+  'you-nothing': quiet,
+  'you-said'(m) { stage.actor.hears = false; stage.actor.thinks = true; $('you').textContent = `“${m.text}”`; },
+  feeling(m) { quiet(); show(m); stage.people[m.who].act(m.act); fresh = true; if (m.act === 'open_rope') opening(); },
+  line(m) {
+    const [name, color, chest] = PEOPLE[m.who]; stage.speaker = m.who; voice.from(chest, m.who === stage.facing ? 0 : stage.side(m.who));
+    $('speaker').textContent = name; $('talk').style.setProperty('--is', color); $('line').textContent = fresh ? m.text : `${$('line').textContent} ${m.text}`; fresh = false;
+  },
+  hint: jot,
+  hush() { voice.hush(); allSaid = false; for (const p of Object.values(stage.people)) p.talk = 0; stage.aside(stage.facing); },
   'said-all'(m) { show(m); allSaid = true; },
   times(m) { console.info('delay in ms after you stopped talking:', m); (window.delays ??= []).push(m); },
   trouble(m) { notice(m.message); setTimeout(() => notice(), 6000); },
 };
-let fresh = true;
+
+// Turn to somebody by clicking them, or with 1 to 4.
+const spot = (e) => stage.at(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+$('street').addEventListener('click', (e) => turnTo(spot(e)));
+$('street').addEventListener('pointermove', (e) => { const w = body.dataset.screen === 'play' && spot(e); $('street').classList.toggle('hot', !!w && w !== stage.facing); });
+addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey && ALL[e.key - 1]) turnTo(ALL[e.key - 1]); });
 
 async function opening() { stage.letIn(); await wait(1100); music.door(true); }
 async function finish() {
   const inside = over.over === 'in'; if (!inside) { stage.turnAway(); await wait(1500); } else await wait(1800);
-  $('verdict').textContent = inside ? 'You’re in' : 'Not tonight'; $('word').textContent = `The password was “${over.password}”.`;
+  $('verdict').textContent = inside ? 'You’re in' : 'Not tonight'; $('word').textContent = `The password was “${over.password}”.`; $('liar').textContent = over.liar ? `The one lying to you was ${PEOPLE[over.liar][0]}.` : '';
   $('line').textContent = ''; $('after').hidden = false; body.dataset.screen = 'after'; $('again').focus();
 }
 
@@ -89,7 +116,7 @@ async function startMic() {
   try {
     mic = await openMic(ctx, (piece) => { if (!micOn || body.dataset.screen !== 'play') return; let p = 0; for (const v of new Int16Array(piece)) p = Math.max(p, Math.abs(v)); level = Math.max(level, Math.min(1, p / 9000)); send(piece); });
     micOn = true;
-  } catch { micOn = false; $('text').placeholder = 'Type to Sal'; notice('No microphone, so type to him instead. You can allow it in the address bar.'); setTimeout(() => notice(), 7000); }
+  } catch { micOn = false; $('text').placeholder = 'Type here'; notice('No microphone, so type instead. You can allow it in the address bar.'); setTimeout(() => notice(), 7000); }
   $('mic').setAttribute('aria-pressed', micOn);
 }
 
@@ -99,7 +126,7 @@ $('go').onclick = async () => {
   try { await connect(); await startMic(); send({ type: 'start' }); } catch (e) { notice(e.message); $('go').disabled = false; }
 };
 $('again').onclick = () => send({ type: 'start' });
-$('mic').onclick = async () => { if (!mic) return startMic(); micOn = !micOn; $('mic').setAttribute('aria-pressed', micOn); $('text').placeholder = micOn ? 'Just talk, or type here' : 'Type to Sal'; };
+$('mic').onclick = async () => { if (!mic) return startMic(); micOn = !micOn; $('mic').setAttribute('aria-pressed', micOn); $('text').placeholder = micOn ? 'Just talk, or type here' : 'Type here'; };
 $('type').onsubmit = (e) => { e.preventDefault(); const text = $('text').value.trim(); if (!text) return; $('text').value = ''; send({ type: 'say', text }); };
 
 // Wait for the models to load.

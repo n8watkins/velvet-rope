@@ -9,7 +9,7 @@ export const PINK = 0xff2f8e, CYAN = 0x2fd8ff, AMBER = 0xff9a2e;
 const glow = (color, k = 1) => { const m = new THREE.MeshBasicMaterial({ color }); m.color.multiplyScalar(k); m.toneMapped = false; return m; };
 const tube = (pts, r, m, closed = false, seg = 80) => { const o = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, 'catmullrom', 0.02), seg, r, 8, closed), m); o.castShadow = false; return o; };
 
-function neonWord(text, font, color, core, w, h, size) {
+export function neonWord(text, font, color, core, w, h, size) {
   const map = paint(2048, Math.round(2048 * h / w), (g, W, H) => {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${size}px ${font}`; g.lineJoin = 'round';
     for (const [blur, a] of [[90, 0.55], [40, 0.7], [14, 1]]) { g.shadowColor = color; g.shadowBlur = blur; g.globalAlpha = a; g.fillStyle = color; g.fillText(text, W / 2, H / 2); }
@@ -96,16 +96,16 @@ export class Club {
           gl_FragColor = vec4(c*(.62+.6*open),1.);
           #include <colorspace_fragment>
         }`,
-    })); inside.position.set(0, 1.75, Z - 3.6); root.add(inside);
+    })); inside.position.set(0, 1.75, Z - 3.6); root.add(inside); this.glimpse = [inside];
     this.crowd = Array.from({ length: detail > 0.5 ? 6 : 4 }, (_, i) => {
-      const p = shadowDancer(i), holder = new THREE.Group(); holder.position.set([-0.98, 0.95, -0.35, 0.42, -1.7, 1.75][i], 0.02, Z - [1.2, 1.35, 2.1, 1.9, 2.0, 2.3][i]); holder.rotation.y = (i - 2.5) * 0.3; holder.add(p.group); root.add(holder);
+      const p = shadowDancer(i), holder = new THREE.Group(); holder.position.set([-0.98, 0.95, -0.35, 0.42, -1.7, 1.75][i], 0.02, Z - [1.2, 1.35, 2.1, 1.9, 2.0, 2.3][i]); holder.rotation.y = (i - 2.5) * 0.3; holder.add(p.group); root.add(holder); this.glimpse.push(holder);
       p.group.traverse((o) => { o.castShadow = false; });
       return new Dancer(p, DANCE_NAMES[i % 4], { offset: (i % 2) * 2, energy: 1.2 });
     });
     const ball = this.ball = mesh(new THREE.SphereGeometry(0.3, 40, 28), new THREE.MeshBasicMaterial({ toneMapped: false, map: paint(1024, 512, (g, w, h) => {
       let s = 21; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; g.fillStyle = '#0b0512'; g.fillRect(0, 0, w, h);
       for (let y = 0; y < 16; y++) for (let x = 0; x < 34; x++) { const v = r() ** 3; g.fillStyle = `hsl(${[320, 190, 35, 280][Math.floor(r() * 4)]},${v > 0.5 ? 40 : 75}%,${14 + v * 86}%)`; g.fillRect(x * w / 34 + 2, y * 32 + 2, w / 34 - 4, 28); }
-    }) }), -0.72, 2.12, Z - 0.9); ball.castShadow = false; root.add(ball);
+    }) }), -0.72, 2.12, Z - 0.9); ball.castShadow = false; root.add(ball); this.glimpse.push(ball);
 
     // Neon.
     this.pink = glow(0xff1478, 1.9); this.cyan = glow(0x00b4ff, 1.7); this.amber = glow(0xff7a10, 1.7);
@@ -135,9 +135,38 @@ export class Club {
     this.layRope(0);
 
     // Skyline and steam behind the queue.
-    const sky = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshBasicMaterial({ map: paint(1024, 360, (g, w, h) => { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#07030f'); s.addColorStop(0.75, '#2a0c3c'); s.addColorStop(1, '#61194f'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), fog: false })); sky.position.set(0, 6, Z - 6); root.add(sky);
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshBasicMaterial({ map: paint(1024, 360, (g, w, h) => { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#07030f'); s.addColorStop(0.75, '#2a0c3c'); s.addColorStop(1, '#61194f'); g.fillStyle = s; g.fillRect(0, 0, w, h); }), fog: false })); sky.position.set(0, 6, Z - 6); root.add(sky); this.glimpse.push(sky);
+    this.corner(Z);
     this.lamps();
   }
+
+  // Otis's corner: a crate of records, a speaker box, and a poster going on the wall.
+  corner(Z) {
+    const root = this.root, c = new THREE.Group(); c.position.set(4.12, 0, -1.02); c.rotation.y = -0.35; root.add(c);
+    const crate = new THREE.MeshStandardMaterial({ color: 0xd2571f, roughness: 0.55 }), W = 0.46, H = 0.32, D = 0.38;
+    for (const [w, h, d, x, y, z] of [[W, 0.02, D, 0, 0.03, 0], [W, H, 0.02, 0, H / 2 + 0.02, D / 2], [W, H, 0.02, 0, H / 2 + 0.02, -D / 2], [0.02, H, D, W / 2, H / 2 + 0.02, 0], [0.02, H, D, -W / 2, H / 2 + 0.02, 0]]) c.add(mesh(new THREE.BoxGeometry(w, h, d), crate, x, y, z));
+    const hues = [335, 190, 42, 275, 18, 160, 300, 210, 55, 350, 120, 25]; hues.forEach((hue, i) => { const s = mesh(new THREE.BoxGeometry(0.31, 0.31, 0.012), new THREE.MeshStandardMaterial({ color: new THREE.Color(`hsl(${hue},75%,${42 + (i % 3) * 10}%)`), roughness: 0.6 }), 0.02 * Math.sin(i * 3), 0.24 + 0.012 * Math.sin(i * 5), -0.16 + i * 0.028); s.rotation.x = -0.12 + 0.02 * Math.sin(i * 7); c.add(s); });
+    const box = new THREE.Group(); box.position.set(4.3, 0, -1.42); box.rotation.y = -0.4; root.add(box); const black = new THREE.MeshStandardMaterial({ color: 0x17131d, roughness: 0.6 }), cone = new THREE.MeshStandardMaterial({ color: 0x3a3342, roughness: 0.4 });
+    box.add(mesh(new THREE.BoxGeometry(0.62, 1.16, 0.44), black, 0, 0.58, 0)); this.cones = [[0.34, 0.21], [0.82, 0.15]].map(([y, r]) => { const g = new THREE.Group(); g.position.set(0, y, 0.225); const ring = mesh(new THREE.TorusGeometry(r, 0.014, 10, 40), gold), k = mesh(new THREE.ConeGeometry(r * 0.96, 0.07, 36, 1, true), cone); cone.side = THREE.DoubleSide; k.rotation.x = -Math.PI / 2; k.position.z = -0.02; g.add(ring, k, mesh(new THREE.SphereGeometry(r * 0.3, 20, 12), black, 0, 0, -0.03)); box.add(g); return g; });
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.2), new THREE.MeshStandardMaterial({ roughness: 0.8, map: paint(512, 716, (g, w, h) => {
+      g.fillStyle = '#f2c14b'; g.fillRect(0, 0, w, h); for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#e8532f' : '#f2c14b'; g.beginPath(); g.moveTo(w / 2, h * 0.52); g.arc(w / 2, h * 0.52, 620, i * Math.PI / 12, (i + 1) * Math.PI / 12); g.fill(); }
+      g.fillStyle = '#17131d'; g.beginPath(); g.arc(w / 2, h * 0.52, 165, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; for (let r = 70; r < 160; r += 9) { g.beginPath(); g.arc(w / 2, h * 0.52, r, 0, 7); g.stroke(); } g.fillStyle = '#ff2f8e'; g.beginPath(); g.arc(w / 2, h * 0.52, 56, 0, 7); g.fill();
+      g.fillStyle = '#2a0c3c'; g.fillRect(0, 0, w, 150); g.fillRect(0, h - 118, w, 118); g.fillStyle = '#ffeeda'; g.textAlign = 'center'; g.font = '66px Righteous'; g.fillText('D.J. OTIS', w / 2, 100); g.font = '40px Righteous'; g.fillText('FRIDAYS ’TIL LATE', w / 2, h - 46);
+    }) })); poster.position.set(2.62, 1.98, Z + 0.02); poster.rotation.z = -0.035; root.add(poster);
+  }
+
+  // Swap the glimpse through the glass for the real room, and lend it the street's lights:
+  // adding new ones would make every material on the street compile again, mid-song.
+  reveal(on) {
+    for (const o of this.glimpse) o.visible = !on;
+    for (const [light, at, aim, power, reach] of this.lent) {
+      light.userData.home ??= { p: light.position.clone(), a: light.target?.position.clone(), i: light.intensity, d: light.distance, c: light.angle }; const h = light.userData.home;
+      light.position.copy(on ? new THREE.Vector3(...at) : h.p); if (light.target) { light.target.position.copy(on ? new THREE.Vector3(...aim) : h.a); light.angle = on ? 0.75 : h.c; } light.intensity = on ? power : h.i; light.distance = on ? reach : h.d;
+    }
+  }
+
+  // The street lamp favors whoever you are talking to.
+  follow(x, z, dt, power = 1) { const k = Math.min(1, dt * 2.6); this.key.intensity += (40 * power - this.key.intensity) * k; const p = this.key.position, t = this.key.target.position; p.x += (x * 1.0 + (x > 0.5 ? -0.6 : 1.3) - p.x) * k; p.z += (4.0 + z * 0.8 - p.z) * k; t.x += (x - t.x) * k; t.z += (z - t.z) * k; }
 
   lamps() {
     const s = this.scene; s.fog = new THREE.Fog(0x12061c, 7, 17);
@@ -146,9 +175,9 @@ export class Club {
     const p = this.rimPink = new THREE.SpotLight(PINK, 40, 9, 0.95, 0.8, 1.5); p.position.set(-2.6, 2.7, -1.3); p.target.position.set(0, 1.35, 0.1); s.add(p, p.target);
     const c = this.rimCyan = new THREE.SpotLight(CYAN, 36, 9, 0.95, 0.8, 1.5); c.position.set(2.6, 2.5, -1.3); c.target.position.set(0, 1.35, 0.1); s.add(c, c.target);
     this.spill = new THREE.PointLight(0xff6a3c, 5, 5.5, 1.8); this.spill.position.set(0, 1.7, this.Z + 0.35); s.add(this.spill);
-    const q = new THREE.PointLight(PINK, 7, 5, 1.7); q.position.set(-3.1, 2.1, 0.6); s.add(q);
-    for (const [x, col] of [[-2.2, 0xffb98a], [2.5, 0xffc79a]]) { const f = new THREE.SpotLight(col, 16, 8, 0.5, 1, 1.5); f.position.set(x * 0.75, 2.9, 3.4); f.target.position.set(x, 1.1, 0); s.add(f, f.target); }
-    const fill = new THREE.PointLight(0x7a5cff, 5, 7, 1.6); fill.position.set(1.8, 1.2, 3.4); s.add(fill);
+    const q = new THREE.PointLight(PINK, 7, 5, 1.7); q.position.set(-3.1, 2.1, 0.6); s.add(q); this.lent = [[q, [-3.6, 2.6, -7.6], null, 12, 9]];
+    for (const [x, col] of [[-2.2, 0xffb98a], [2.5, 0xffc79a]]) { const f = new THREE.SpotLight(col, 16, 8, 0.5, 1, 1.5); f.position.set(x * 0.75, 2.9, 3.4); f.target.position.set(x, 1.1, 0); s.add(f, f.target); this.lent.push([f, [x * 1.5, 4.1, -3.4], [x * -0.2, 0.9, -7.6], 34, 14]); }
+    const fill = new THREE.PointLight(0x9a80ff, 5, 7, 1.6); fill.position.set(1.8, 1.2, 3.4); s.add(fill); this.lent.push([fill, [0.5, 2.35, -10.05], null, 20, 6]);
   }
 
   layRope(k) {
@@ -170,6 +199,7 @@ export class Club {
     const c = new THREE.Color(); for (let i = 0; i < this.bulbs.count; i++) { const on = (i + Math.floor(beat * 2)) % 3 === 0 ? 1 : 0.22; c.setRGB(2.1 * on, 1.35 * on, 0.55 * on); this.bulbs.setColorAt(i, c); } this.bulbs.instanceColor.needsUpdate = true;
     this.word.material.opacity = 0.9 + 0.1 * b - (Math.sin(t * 1.3) > 0.996 ? 0.5 : 0);
     this.spill.intensity = 1 + 1.4 * b + 14 * this.open; this.rimPink.intensity = (34 + 16 * b) * (1 - 0.82 * this.unhook); this.rimCyan.intensity = 30 + 12 * hit(beat + 0.5);
-    for (const d of this.crowd) d.update(dt, beat);
+    for (const [i, c] of (this.cones ?? []).entries()) c.scale.setScalar(1 + (i ? 0.02 : 0.045) * b);
+    if (this.glimpse[0].visible) for (const d of this.crowd) d.update(dt, beat);
   }
 }

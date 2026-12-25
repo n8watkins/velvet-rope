@@ -1,13 +1,16 @@
-// The player's microphone going out, Sal's voice coming in.
+// The player's microphone going out, their voices coming in.
 export class Voice {
   constructor(ctx) {
     this.ctx = ctx; this.end = 0; this.live = new Set();
     this.bus = ctx.createGain(); this.bus.gain.value = 1.25; this.ear = ctx.createAnalyser(); this.ear.fftSize = 1024; this.ear.smoothingTimeConstant = 0.35;
-    const body = ctx.createBiquadFilter(); body.type = 'lowshelf'; body.frequency.value = 190; body.gain.value = 4; // chest
+    const body = ctx.createBiquadFilter(); body.type = 'lowshelf'; body.frequency.value = 190; body.gain.value = 4; this.body = body.gain; // chest
+    const side = this.side = ctx.createStereoPanner();
     const slap = ctx.createDelay(0.3), wet = ctx.createGain(); slap.delayTime.value = 0.085; wet.gain.value = 0.1; // the wall across the street
-    this.bus.connect(body); body.connect(this.ear); body.connect(ctx.destination); body.connect(slap).connect(wet).connect(ctx.destination);
+    this.bus.connect(body); body.connect(this.ear); body.connect(side).connect(ctx.destination); body.connect(slap).connect(wet).connect(ctx.destination);
     this.wave = new Float32Array(1024); this.bands = new Uint8Array(512); this.open = 0; this.round = 0;
   }
+  // Who is speaking: how much chest they have, and which side they stand on.
+  from(chest, pan = 0) { const t = this.ctx.currentTime; this.body.setTargetAtTime(chest, t, 0.02); this.side.pan.setTargetAtTime(pan, t, 0.05); }
   add(pcm, rate) {
     if (!pcm.length) return;
     const b = this.ctx.createBuffer(1, pcm.length, rate), d = b.getChannelData(0); for (let i = 0; i < pcm.length; i++) d[i] = pcm[i] / 32768;

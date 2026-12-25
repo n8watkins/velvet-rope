@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SLOTS, WORDS_PER_SLOT } from './brain.js';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const MODELS = join(ROOT, 'models');
@@ -31,7 +32,7 @@ export async function startBrain(brain) {
   if (await brain.ready()) return;
   if (!existsSync(BRAIN) || !existsSync(files.brainModel)) throw new Error('The Qwen brain is missing. Run Setup first.');
   const port = new URL(brain.url).port, s = settings();
-  const child = run('brain', BRAIN, ['-m', files.brainModel, '--host', '127.0.0.1', '--port', port, '-c', '8192', '-np', '2', '-ngl', '99', '--no-webui', ...(s.brainArgs ?? [])]);
+  const child = run('brain', BRAIN, ['-m', files.brainModel, '--host', '127.0.0.1', '--port', port, '-c', String(SLOTS * WORDS_PER_SLOT), '-np', String(SLOTS), '-ngl', '99', '--no-webui', ...(s.brainArgs ?? [])]);
   await waitFor(brain, child, 'The Qwen brain', 180);
 }
 export const hasQwenVoice = () => existsSync(VOICE) && existsSync(files.voiceModel);
