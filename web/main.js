@@ -67,7 +67,7 @@ function jot({ from, text, caught }) {
 
 const quiet = () => { stage.actor.hears = stage.actor.thinks = false; };
 const on = {
-  night(m) { over = null; trust = 40; $('hints').textContent = ''; $('napkin').hidden = true; $('you').textContent = ''; $('after').hidden = true; body.dataset.screen = 'play'; stage.reset(); facing('sal'); music.door(false); show(m); },
+  night(m) { over = null; trust = 40; $('hints').textContent = ''; $('napkin').hidden = true; $('you').textContent = ''; $('after').hidden = true; body.dataset.screen = 'play'; delete body.dataset.rope; stage.reset(); facing('sal'); music.door(false); show(m); },
   face(m) { facing(m.who); show(m); },
   aside(m) { stage.aside(m.who); stage.people[m.who].act(m.act); fresh = true; },
   'you-start'() { stage.actor.hears = true; stage.actor.thinks = false; },
@@ -76,8 +76,9 @@ const on = {
   'you-said'(m) { stage.actor.hears = false; stage.actor.thinks = true; $('you').textContent = `“${m.text}”`; },
   feeling(m) { quiet(); show(m); stage.people[m.who].act(m.act); fresh = true; if (m.act === 'open_rope') opening(); },
   line(m) {
+    const text = m.text.replace(/\bD J\b/g, 'DJ'); // spelled out for the voice, not for you
     const [name, color, chest] = PEOPLE[m.who]; stage.speaker = m.who; voice.from(chest, m.who === stage.facing ? 0 : stage.side(m.who));
-    $('speaker').textContent = name; $('talk').style.setProperty('--is', color); $('line').textContent = fresh ? m.text : `${$('line').textContent} ${m.text}`; fresh = false;
+    $('speaker').textContent = name; $('talk').style.setProperty('--is', color); $('line').textContent = fresh ? text : `${$('line').textContent} ${text}`; fresh = false;
   },
   hint: jot,
   hush() { voice.hush(); allSaid = false; for (const p of Object.values(stage.people)) p.talk = 0; stage.aside(stage.facing); },
@@ -92,7 +93,7 @@ $('street').addEventListener('click', (e) => turnTo(spot(e)));
 $('street').addEventListener('pointermove', (e) => { const w = body.dataset.screen === 'play' && spot(e); $('street').classList.toggle('hot', !!w && w !== stage.facing); });
 addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey && ALL[e.key - 1]) turnTo(ALL[e.key - 1]); });
 
-async function opening() { stage.letIn(); await wait(1100); music.door(true); }
+async function opening() { body.dataset.rope = 'open'; stage.letIn(); await wait(1100); music.door(true); }
 async function finish() {
   const inside = over.over === 'in'; if (!inside) { stage.turnAway(); await wait(1500); } else await wait(1800);
   $('verdict').textContent = inside ? 'You’re in' : 'Not tonight'; $('word').textContent = `The password was “${over.password}”.`; $('liar').textContent = over.liar ? `The one lying to you was ${PEOPLE[over.liar][0]}.` : '';

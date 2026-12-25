@@ -111,7 +111,7 @@ export class Stage {
   party(who, a, dt, beat) {
     const h = this.holders[who], still = { open: 0, round: 0 }; a.glanceAt = 0; a.mood = 'friendly';
     if (who === 'otis') { h.position.set(BOOTH.x, BOOTH.y, BOOTH.z); h.rotation.y = 0.12 * Math.sin(this.time * 0.4); } else {
-      const s = this.time * 0.42; a.roll = 1; h.position.set(3.95 * Math.sin(s), 0, -7.1 + 3.25 * Math.cos(s)); h.rotation.y = Math.atan2(3.95 * Math.cos(s), -3.25 * Math.sin(s)) + 0.25 * Math.sin(this.time * 1.9);
+      const s = this.time * 0.42; a.roll = 1; h.position.set(4.1 * Math.sin(s), 0, -7.5 + 2.5 * Math.cos(s)); h.rotation.y = Math.atan2(4.1 * Math.cos(s), -2.5 * Math.sin(s)) + 0.25 * Math.sin(this.time * 1.9);
     }
     a.update(dt, beat, still);
   }
