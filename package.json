@@ -1,0 +1,20 @@
+{
+  "name": "velvet-rope",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Talk your way past the bouncer of an 80s disco, out loud",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "speed": "node tools/speedtest.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "^2.0.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}

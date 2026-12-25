@@ -1,0 +1,84 @@
+[
+  {
+    "name": "Node, which runs the club",
+    "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip",
+    "file": "node.zip",
+    "bytes": 35732120,
+    "sha256": "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366",
+    "to": "engines/node",
+    "proof": "engines/node/node.exe",
+    "unpack": true,
+    "strip": 1
+  },
+  {
+    "name": "llama.cpp, which runs the brain",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13710/llama-b13710-bin-win-vulkan-x64.zip",
+    "file": "llama.zip",
+    "bytes": 31191983,
+    "sha256": "0fc304dd213c509effb10065311497023d1e708f69e0a7aee3a666812d4fd0e4",
+    "to": "engines/llama",
+    "proof": "engines/llama/llama-server.exe",
+    "unpack": true,
+    "strip": 0
+  },
+  {
+    "name": "audio.cpp, which runs the voice",
+    "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+    "file": "audio.zip",
+    "bytes": 59411087,
+    "sha256": "99e8a05111441e504b9c3df7a4f8c4a3d79abc3fd2c4ea14e50d09e11718295f",
+    "to": "engines/audio",
+    "proof": "engines/audio/audiocpp_server.exe",
+    "unpack": true,
+    "strip": 0
+  },
+  {
+    "name": "Knowing when you are talking",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+    "file": "silero_vad.onnx",
+    "bytes": 643854,
+    "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+    "to": "models/silero_vad.onnx",
+    "proof": "models/silero_vad.onnx"
+  },
+  {
+    "name": "Parakeet, his ears",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
+    "file": "ears.tar.bz2",
+    "bytes": 482424263,
+    "sha256": "381a776f53fb80ae6153984e6327a65802b43bcc58f1e157a1a3dddcf7fe327c",
+    "to": "models/ears",
+    "proof": "models/ears/tokens.txt",
+    "unpack": true,
+    "strip": 1
+  },
+  {
+    "name": "Kokoro, the backup voice",
+    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2",
+    "file": "kokoro.tar.bz2",
+    "bytes": 349886476,
+    "sha256": "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
+    "to": "models/kokoro",
+    "proof": "models/kokoro/voices.bin",
+    "unpack": true,
+    "strip": 1
+  },
+  {
+    "name": "Qwen3-TTS, his voice",
+    "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/b0cc520b36ebcf0434a97184224a670677379895/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF/qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf",
+    "file": "voice.gguf",
+    "bytes": 2817055200,
+    "sha256": "c8ac3f94b6e73f137c0e7ecc9270bc8faec7a476ff799b87e48844d1d0987ac3",
+    "to": "models/voice.gguf",
+    "proof": "models/voice.gguf"
+  },
+  {
+    "name": "Qwen3.5 9B, his brain",
+    "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+    "file": "brain.gguf",
+    "bytes": 5680522464,
+    "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+    "to": "models/brain.gguf",
+    "proof": "models/brain.gguf"
+  }
+]
