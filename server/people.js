@@ -147,7 +147,7 @@ Hurry up, old man. => -3 cross_arms
 Got the password? => -1 look_away
 That bass line gives me goosebumps. => +2 laugh
 I feel lonely in crowds, except when I dance. => +2 think`),
-    voice: { qwen: 'uncle_fu', depth: 0.84, pace: 1.12, kokoro: 16, deeper: 0.88 },
+    voice: { qwen: 'aiden', depth: 0.88, pace: 1.12, kokoro: 16, deeper: 0.88 },
     sound: 'An older Black American jazz musician and late-night radio D J in the 1980s, deep, smooth, slow velvet voice',
     moods: { hostile: 'cold and quiet', suspicious: 'dry and distant', neutral: 'calm, unhurried', warm: 'warm and amused', friendly: 'tender and conspiratorial, like the last song of the night' },
     openers: [
