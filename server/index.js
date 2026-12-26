@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { serveFile } from '../tools/serve.js';
 import { Brain } from './brain.js';
 import { Session } from './session.js';
+import { Ears } from './ears.js';
 import { NIGHTS } from './game.js';
 import { openClub } from './open.js';
 
@@ -25,7 +26,7 @@ sockets.on('connection', (ws) => {
   current?.close(4000, 'opened somewhere else'); current = ws; // one rope, one player
   const send = (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
   const sendSound = (pcm, rate) => { if (ws.readyState !== ws.OPEN) return; const b = Buffer.alloc(4 + pcm.byteLength); b.writeUInt32LE(rate, 0); Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).copy(b, 4); ws.send(b); };
-  const s = new Session({ hearing, brain, voice, send, sendSound, log });
+  const s = new Session({ ears: (on) => new Ears(hearing, on), brain, voice, send, sendSound, log });
   ws.on('message', (data, binary) => {
     if (binary) return s.sound(data);
     let m; try { m = JSON.parse(data); } catch { return; }

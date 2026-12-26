@@ -12,7 +12,7 @@ export async function takeTurn({ night, brain, who = 'sal', said, tone, interrup
   if (verdict.kind === 'password' || verdict.kind === 'last-wrong-guess') return ending(night, verdict.kind, on, times);
 
   let feeling = { score: 0, act: 'think' };
-  try { feeling = await brain.gut({ who, said, before: brain.lastLine(who), signal }); } catch (e) { if (signal?.aborted) throw e; }
+  try { feeling = await brain.gut({ who, said, before: brain.lastLine(who), signal, verdict, night, tone, interrupted }); } catch (e) { if (signal?.aborted) throw e; }
   // What the rules know beats what the gut thinks.
   if (verdict.kind === 'wrong-guess') feeling = { score: Math.min(-1, feeling.score), act: 'shake_head' };
   if (verdict.kind === 'not-to-me') feeling = { score: 0, act: 'shrug' };
@@ -35,8 +35,8 @@ export async function takeTurn({ night, brain, who = 'sal', said, tone, interrup
     kept.push(s); on.sentence?.(s);
   };
   try {
-    const r = await brain.answer({ who, said, note: noteFor({ who, verdict, night, hint, tone, interrupted, feeling, news: night.newsFor(who) }), onSentence: say, signal });
-    times.model = r.times.model;
+    const r = await brain.answer({ who, said, hint, note: noteFor({ who, verdict, night, hint, tone, interrupted, feeling, news: night.newsFor(who) }), onSentence: say, signal });
+    times.model = r.times?.model;
   } catch (e) { if (signal?.aborted) throw e; on.trouble?.(e); }
   // The player must never miss a hint they earned because the check dropped it.
   const point = hint ?? (verdict.kind === 'caught' ? { kind: 'clue', who, text: verdict.clue, caught: true } : null);

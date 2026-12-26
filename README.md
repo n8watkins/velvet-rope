@@ -19,6 +19,12 @@ Check [what your computer needs](#your-computer-needs) first. It was made for a 
 3. Double-click **Speed test**. It plays five recorded lines to Sal, times his answers and saves `speed-report.txt`.
 4. Double-click **Start the Velvet**. Your browser opens at http://localhost:1983. Allow the microphone. Headphones work best.
 
+## Or play it as a claude.ai page
+
+There is a second, lighter version with nothing to install. The street, the music and the rules run in the page, and Claude plays all four characters on the player's own Claude plan. Claude's voices speak where claude.ai offers them (Chrome, Edge and the desktop app, not the phone app), and typing works everywhere. Answers can take longer than on your own graphics card.
+
+`node tools/online.js` gathers it into the `online` folder. Publish that folder as an artifact with the capabilities `sample`, `tts`, `dictation` and `ui`.
+
 ## Who is out there
 
 | | | Likes | Can't stand |

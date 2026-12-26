@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Brain } from '../server/brain.js';
 import { Session } from '../server/session.js';
+import { Ears } from '../server/ears.js';
 import { openClub } from '../server/open.js';
 import { ROOT, settings, stopEngines } from '../server/engines.js';
 
@@ -19,7 +20,7 @@ async function round(want) {
   const t0 = performance.now(), { hearing, voice } = await openClub({ brain, want, log: say });
   say(); say(`Voice: ${voice.name === 'qwen' ? `Qwen, on the ${settings().voiceBackend === 'cpu' ? 'processor' : 'graphics card'}` : 'backup, on the processor'} (loaded in ${((performance.now() - t0) / 1000).toFixed(1)} s)`);
   let done, sound = 0, firstAt = 0; const rows = [];
-  const s = new Session({ hearing, brain, voice, sendSound: (pcm, rate) => { firstAt ||= performance.now(); sound += pcm.length / rate; }, send: (m) => { if (m.type === 'you-said') now.heard = m.text; else if (m.type === 'line') now.said = `${now.said ?? ''} ${m.text}`.trim(); else if (m.type === 'times') now.times = m; else if (m.type === 'trouble') say(`  Trouble: ${m.message}`); else if (m.type === 'said-all') done?.(); } });
+  const s = new Session({ ears: (on) => new Ears(hearing, on), brain, voice, sendSound: (pcm, rate) => { firstAt ||= performance.now(); sound += pcm.length / rate; }, send: (m) => { if (m.type === 'you-said') now.heard = m.text; else if (m.type === 'line') now.said = `${now.said ?? ''} ${m.text}`.trim(); else if (m.type === 'times') now.times = m; else if (m.type === 'trouble') say(`  Trouble: ${m.message}`); else if (m.type === 'said-all') done?.(); } });
   let now = {}; const spoken = () => Promise.race([new Promise((r) => { done = r; }), wait(45000)]);
   let p = spoken(); s.start(); await p; s.finishedTalking();
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.wav')).sort()) {

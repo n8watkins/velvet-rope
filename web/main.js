@@ -1,7 +1,6 @@
 // The player's side: microphone in, voices out, and everything on screen.
 import { Stage, hit } from './stage.js';
 import { Music } from './music.js';
-import { Voice, openMic } from './sound.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MOOD = { hostile: 'wants you gone', suspicious: 'doesn’t trust you', neutral: 'is undecided about you', warm: 'is warming up to you', friendly: 'likes you', 'won-over': 'loves you' };
@@ -9,12 +8,18 @@ const MOOD = { hostile: 'wants you gone', suspicious: 'doesn’t trust you', neu
 const PEOPLE = { sal: ['Sal', '#ffb52e', 4], roxy: ['Roxy', '#ff7fbb', 0], otis: ['Otis', '#5fdcff', 3], frankie: ['Frankie', '#fff3dc', 0] }, ALL = Object.keys(PEOPLE);
 const REST = { open: 0, round: 0 }, BPS = 118 / 60;
 
+// The same street works in two places: beside a server on your computer, or as a claude.ai page.
+const home = body.dataset.home === 'claude' ? await import('./home-claude.js') : await import('./home-pc.js');
+$('how').textContent = home.about;
+
 await Promise.all([document.fonts.load('40px Monoton'), document.fonts.load('40px Righteous'), document.fonts.load('700 20px Caveat')]);
-const asked = new URLSearchParams(location.search), detail = Number(asked.get('detail') || 1), gap = 1000 / Number(asked.get('fps') || 60) - 1.2;
+const asked = new URLSearchParams(location.search), detail = Number(asked.get('detail') || home.detail || 1), gap = 1000 / Number(asked.get('fps') || home.fps || 60) - 1.2;
 const stage = new Stage($('street'), { detail });
-let ctx, music, voice, mic, socket, trust = 40, shownTrust = 0, allSaid = false, over = null, level = 0, micOn = true, fresh = true;
+let ctx, music, voice, mic, link, trust = 40, shownTrust = 0, allSaid = false, over = null, level = 0, micOn = true, fresh = true;
 
 function notice(text) { $('notice').textContent = text ?? ''; $('notice').hidden = !text; }
+let noted; const briefly = (text) => { notice(text); clearTimeout(noted); noted = setTimeout(notice, 7000); };
+const send = (m) => link?.(m);
 
 // Picture: at most 60 a second, because the same graphics card is also thinking and talking.
 let last = 0, slow = 0, ratio = Math.min(devicePixelRatio, detail > 0.5 ? 1.5 : 1.25);
@@ -55,17 +60,20 @@ function show(view) {
   if (view.guessesLeft !== undefined) { [...$('guesses').querySelectorAll('i')].forEach((d, i) => d.classList.toggle('used', i >= view.guessesLeft)); $('guesses').querySelector('span').textContent = `${view.guessesLeft} ${view.guessesLeft === 1 ? 'guess' : 'guesses'} with Sal`; }
   if (view.over) over = view;
 }
-function facing(who) { stage.face(who); fresh = true; for (const b of $('people').children) b.setAttribute('aria-pressed', b.dataset.who === who); $('speaker').textContent = $('line').textContent = ''; }
+function facing(who) { stage.face(who); fresh = true; for (const b of $('people').children) b.setAttribute('aria-pressed', b.dataset.who === who); $('speaker').textContent = 'thinks' in body.dataset ? PEOPLE[who][0] : ''; $('line').textContent = ''; }
 
+let folding;
 // The napkin: who said what. Tap a line to cross it out.
 function jot({ from, text, caught }) {
   if ([...$('hints').children].some((l) => l.dataset.text === text && l.dataset.from === from)) return;
   if (caught) for (const l of $('hints').children) if (l.dataset.from === from) l.firstChild.setAttribute('aria-pressed', true);
   const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'); li.dataset.text = text; li.dataset.from = from; b.type = 'button'; b.setAttribute('aria-pressed', false); n.textContent = caught ? `${PEOPLE[from][0]}, once caught` : PEOPLE[from][0];
-  b.append(n, text); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); li.append(b); $('hints').append(li); $('napkin').hidden = false;
+  b.append(n, text); b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); li.append(b); $('hints').append(li); $('napkin').hidden = false; $('fold').dataset.n = $('hints').children.length;
+  // On a narrow screen it opens for a look, then folds away.
+  const open = (on) => { $('napkin').classList.toggle('open', on); $('fold').setAttribute('aria-expanded', on); }; open(true); clearTimeout(folding); folding = setTimeout(open, 6000, false);
 }
 
-const quiet = () => { stage.actor.hears = stage.actor.thinks = false; };
+const quiet = () => { stage.actor.hears = stage.actor.thinks = false; delete body.dataset.thinks; };
 const on = {
   night(m) { over = null; trust = 40; $('hints').textContent = ''; $('napkin').hidden = true; $('you').textContent = ''; $('after').hidden = true; body.dataset.screen = 'play'; delete body.dataset.rope; stage.reset(); facing('sal'); music.door(false); show(m); },
   face(m) { facing(m.who); show(m); },
@@ -73,7 +81,7 @@ const on = {
   'you-start'() { stage.actor.hears = true; stage.actor.thinks = false; },
   'you-pause'() { stage.actor.thinks = true; },
   'you-nothing': quiet,
-  'you-said'(m) { stage.actor.hears = false; stage.actor.thinks = true; $('you').textContent = `“${m.text}”`; },
+  'you-said'(m) { stage.actor.hears = false; stage.actor.thinks = true; $('you').textContent = `“${m.text}”`; body.dataset.thinks = ''; fresh = true; $('speaker').textContent = PEOPLE[stage.facing][0]; $('talk').style.setProperty('--is', PEOPLE[stage.facing][1]); $('line').textContent = ''; },
   feeling(m) { quiet(); show(m); stage.people[m.who].act(m.act); fresh = true; if (m.act === 'open_rope') opening(); },
   line(m) {
     const text = m.text.replace(/\bD J\b/g, 'DJ'); // spelled out for the voice, not for you
@@ -82,9 +90,9 @@ const on = {
   },
   hint: jot,
   hush() { voice.hush(); allSaid = false; for (const p of Object.values(stage.people)) p.talk = 0; stage.aside(stage.facing); },
-  'said-all'(m) { show(m); allSaid = true; },
+  'said-all'(m) { quiet(); show(m); allSaid = true; },
   times(m) { console.info('delay in ms after you stopped talking:', m); (window.delays ??= []).push(m); },
-  trouble(m) { notice(m.message); setTimeout(() => notice(), 6000); },
+  trouble(m) { if (m.lasting) { clearTimeout(noted); notice(m.message); } else briefly(m.message); },
 };
 
 // Turn to somebody by clicking them, or with 1 to 4.
@@ -92,6 +100,7 @@ const spot = (e) => stage.at(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / inn
 $('street').addEventListener('click', (e) => turnTo(spot(e)));
 $('street').addEventListener('pointermove', (e) => { const w = body.dataset.screen === 'play' && spot(e); $('street').classList.toggle('hot', !!w && w !== stage.facing); });
 addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey && ALL[e.key - 1]) turnTo(ALL[e.key - 1]); });
+addEventListener('keydown', (e) => { if (e.key === ' ' && !e.repeat && body.dataset.home === 'claude' && mic && !/^(INPUT|BUTTON)$/.test(e.target.tagName)) { e.preventDefault(); mic.toggle(); } });
 
 async function opening() { body.dataset.rope = 'open'; stage.letIn(); await wait(1100); music.door(true); }
 async function finish() {
@@ -100,40 +109,23 @@ async function finish() {
   $('line').textContent = ''; $('after').hidden = false; body.dataset.screen = 'after'; $('again').focus();
 }
 
-const send = (m) => { if (socket?.readyState === 1) socket.send(typeof m === 'string' || m instanceof ArrayBuffer ? m : JSON.stringify(m)); };
-function connect() {
-  return new Promise((done, fail) => {
-    socket = new WebSocket(`ws://${location.host}/rope`); socket.binaryType = 'arraybuffer';
-    socket.onopen = done; socket.onerror = () => fail(new Error('Can’t reach the club. Is the Velvet window still open on this computer?'));
-    socket.onclose = (e) => notice(e.code === 4000 ? 'You opened the Velvet in another tab, so this one is paused.' : 'Lost the connection to the club. Start the Velvet again, then reload this page.');
-    socket.onmessage = ({ data }) => {
-      if (typeof data === 'string') { const m = JSON.parse(data); on[m.type]?.(m); return; }
-      voice.add(new Int16Array(data, 4), new DataView(data).getUint32(0, true));
-    };
-  });
-}
-
+const hint = (text) => { $('text').placeholder = text; };
 async function startMic() {
   try {
-    mic = await openMic(ctx, (piece) => { if (!micOn || body.dataset.screen !== 'play') return; let p = 0; for (const v of new Int16Array(piece)) p = Math.max(p, Math.abs(v)); level = Math.max(level, Math.min(1, p / 9000)); send(piece); });
-    micOn = true;
-  } catch { micOn = false; $('text').placeholder = 'Type here'; notice('No microphone, so type instead. You can allow it in the address bar.'); setTimeout(() => notice(), 7000); }
-  $('mic').setAttribute('aria-pressed', micOn);
+    mic = await home.mic({ ctx, send, hint, notice: briefly, meter: (p) => { level = Math.max(level, p); }, guess: (t) => { $('you').textContent = t.trim() ? `“${t.trim()}”` : ''; },
+      lit: (on) => { micOn = on; $('mic').setAttribute('aria-pressed', on); }, playing: () => body.dataset.screen === 'play' && !over });
+    if (!mic) hint('Type what you want to say');
+  } catch { micOn = false; $('mic').setAttribute('aria-pressed', false); hint('Type here'); briefly('No microphone, so type instead. You can allow it in the address bar.'); }
 }
 
 $('go').onclick = async () => {
   $('go').disabled = true; ctx = new AudioContext({ latencyHint: 'interactive' }); await ctx.resume();
-  music = new Music(ctx); voice = new Voice(ctx); music.start();
-  try { await connect(); await startMic(); send({ type: 'start' }); } catch (e) { notice(e.message); $('go').disabled = false; }
+  music = new Music(ctx); voice = home.voice(ctx); music.start();
+  try { link = await home.open({ voice, notice, receive: (m) => on[m.type]?.(m) }); await startMic(); send({ type: 'start' }); } catch (e) { notice(e.message); $('go').disabled = false; }
 };
 $('again').onclick = () => send({ type: 'start' });
-$('mic').onclick = async () => { if (!mic) return startMic(); micOn = !micOn; $('mic').setAttribute('aria-pressed', micOn); $('text').placeholder = micOn ? 'Just talk, or type here' : 'Type here'; };
+$('mic').onclick = () => (mic ? mic.toggle() : startMic());
+$('fold').onclick = () => $('fold').setAttribute('aria-expanded', $('napkin').classList.toggle('open'));
 $('type').onsubmit = (e) => { e.preventDefault(); const text = $('text').value.trim(); if (!text) return; $('text').value = ''; send({ type: 'say', text }); };
 
-// Wait for the models to load.
-for (;;) {
-  let s; try { s = await (await fetch('/status')).json(); } catch { s = { step: 'Looking for the club' }; }
-  if (s.trouble) { $('go').textContent = 'Closed for now'; notice(s.trouble); break; }
-  if (s.ready) { $('go').textContent = 'Walk up to the rope'; $('go').disabled = false; break; }
-  $('go').textContent = `${s.step}…`; await wait(500);
-}
+try { const label = await home.ready((step) => { $('go').textContent = `${step}…`; }); $('go').textContent = label ?? 'Walk up to the rope'; $('go').disabled = false; } catch (e) { $('go').textContent = 'Closed for now'; notice(e.message); }

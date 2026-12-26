@@ -1,24 +1,23 @@
 // One player on the sidewalk: sound comes in, reactions and voices go out.
-import { Night } from './game.js';
-import { Ears } from './ears.js';
+import { Night, NIGHTS } from './game.js';
 import { takeTurn, whoButtsIn, buttIn } from './turn.js';
-import { PEOPLE, deliveryFor } from './people.js';
+import { OTHERS, PEOPLE, deliveryFor } from './people.js';
 import { calls } from './lines.js';
 
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 
 export class Session {
-  constructor({ hearing, brain, voice, send, sendSound, log = () => {}, random = Math.random }) {
+  constructor({ ears, brain, voice, send, sendSound, log = () => {}, random = Math.random }) {
     Object.assign(this, { brain, voice, send, sendSound, log, random }); this.heTalks = false; this.night = null; this.turn = null; this.cut = false; this.unanswered = null; this.clear();
-    if (hearing) this.ears = new Ears(hearing, {
-      start: ({ cutIn }) => { this.aside = null; this.send({ type: 'you-start' }); if (cutIn || this.turn) this.interrupt(); },
+    if (ears) this.ears = ears({
+      start: ({ cutIn }) => this.listening(cutIn || this.turn),
       pause: () => this.send({ type: 'you-pause' }),
       nothing: () => this.send({ type: 'you-nothing' }),
       heard: (h) => this.answer(h.text, h),
       trouble: (e) => this.trouble(e),
     });
   }
-  trouble(e) { this.log(`trouble: ${e.message}`); this.send({ type: 'trouble', message: e.message }); }
+  trouble(e) { this.log(`trouble: ${e.message}`); this.send({ type: 'trouble', message: e.message, ...(e.lasting && { lasting: true }) }); }
 
   // Everybody forgets you, and you are facing Sal.
   clear() { this.who = 'sal'; this.met = new Set(); this.aside = null; this.quietFor = 0; }
@@ -26,6 +25,16 @@ export class Session {
   start(options = {}) {
     this.turn?.abort(); this.turn = null; this.unanswered = null; this.cut = false; this.clear(); this.night = new Night(options); this.brain.forget(); this.ears?.clear();
     this.send({ type: 'night', ...this.night.view() }); this.greet();
+  }
+
+  // Enough to pick the same night up again after a reload.
+  save() {
+    const n = this.night; if (!n || n.over) return null;
+    return { night: NIGHTS.indexOf(n.night), liar: n.liar, order: OTHERS.map((w) => n.knows[w]), s: n.save(), minds: this.brain.save(), who: this.who, met: [...this.met] };
+  }
+  resume({ night, liar, order, s, minds, who, met }) {
+    this.clear(); this.night = new Night({ night: NIGHTS[night], liar, order }); this.night.restore(s); this.brain.forget(); this.brain.restore(minds); this.met = new Set(met);
+    this.send({ type: 'night', ...this.night.view() }); this.who = who; if (who !== 'sal') this.send({ type: 'face', ...this.night.view(who) }); this.greet();
   }
 
   greet() {
@@ -40,6 +49,9 @@ export class Session {
     this.send({ type: 'face', ...this.night.view(who) });
     if (quiet) this.met.add(who); else { this.greet(); this.brain.getReady?.(who); }
   }
+
+  // You opened your mouth. If they were talking, they stop.
+  listening(stop = true) { this.aside = null; this.send({ type: 'you-start' }); if (stop) this.interrupt(); }
 
   sound(buffer) {
     if (!this.night || this.night.over || !this.ears) return;
